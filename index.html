@@ -1,0 +1,323 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دفتر حساب</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#f5f5f5;
+ color:#222;
+ font-family:Tahoma,Arial;
+ padding:15px;
+}
+.container{
+ max-width:1000px;
+ margin:auto;
+}
+header{
+ background:white;
+ padding:22px;
+ text-align:center;
+ border:1px solid #ddd;
+ margin-bottom:15px;
+}
+h2{margin:0 0 15px}
+input,button{
+ font-family:inherit;
+ padding:11px;
+ border:1px solid #ccc;
+ border-radius:4px;
+}
+button{
+ background:#222;
+ color:white;
+ cursor:pointer;
+}
+.add{
+ display:flex;
+ gap:8px;
+ margin-bottom:15px;
+}
+.add input{flex:1;min-width:0}
+.person{
+ background:white;
+ border:1px solid #ddd;
+ padding:12px;
+ margin-bottom:10px;
+}
+.person-head{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ margin-bottom:12px;
+}
+.person-head strong{
+ min-width:75px;
+}
+.slots{
+ display:grid;
+ grid-template-columns:repeat(5,1fr);
+ gap:6px;
+}
+.slots input{
+ width:100%;
+ min-width:0;
+ text-align:center;
+}
+.small{
+ margin-top:10px;
+ display:flex;
+ gap:7px;
+ flex-wrap:wrap;
+}
+.hidden{display:none}
+.back{margin-bottom:15px}
+table{
+ width:100%;
+ border-collapse:collapse;
+ background:white;
+ margin-top:15px;
+}
+th,td{
+ border:1px solid #bbb;
+ padding:10px;
+ text-align:center;
+}
+th{background:#eee}
+td input{
+ width:100%;
+ min-width:0;
+}
+.page{
+ background:white;
+ padding:15px;
+ border:1px solid #ddd;
+}
+@media(max-width:500px){
+ .person-head{align-items:flex-start}
+ .slots{grid-template-columns:repeat(2,1fr)}
+ table{font-size:12px}
+ th,td{padding:6px}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+<h2>دفتر حساب</h2>
+<p>دفتر ثبت حساب افراد</p>
+</header>
+
+<section id="home">
+
+<div class="add">
+<input id="newName" placeholder="نام شخص را وارد کنید">
+<button onclick="addPerson()">افزودن +</button>
+</div>
+
+<div id="people"></div>
+
+</section>
+
+<section id="detail" class="hidden">
+<button class="back" onclick="goHome()">← بازگشت</button>
+<div class="page">
+<h2 id="personTitle"></h2>
+
+<div class="add">
+<input id="desc" placeholder="شرح حساب">
+<input id="amount" type="number" placeholder="مبلغ">
+<button onclick="addEntry()">ثبت</button>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>ردیف</th>
+<th>شرح حساب</th>
+<th>مبلغ</th>
+<th>عملیات</th>
+</tr>
+</thead>
+<tbody id="entries"></tbody>
+</table>
+
+</div>
+</section>
+
+</div>
+
+<script>
+let people = JSON.parse(localStorage.getItem("ledgerPeople") || "[]");
+let currentId = null;
+
+function save(){
+ localStorage.setItem("ledgerPeople",JSON.stringify(people));
+}
+
+function addPerson(){
+ let name=document.getElementById("newName").value.trim();
+ if(!name)return;
+
+ people.push({
+  id:Date.now()+Math.random(),
+  name:name,
+  slots:Array(10).fill(""),
+  entries:[]
+ });
+
+ document.getElementById("newName").value="";
+ save();
+ render();
+}
+
+function render(){
+ let box=document.getElementById("people");
+ box.innerHTML="";
+
+ people.forEach(p=>{
+  let div=document.createElement("div");
+  div.className="person";
+
+  let head=document.createElement("div");
+  head.className="person-head";
+
+  let title=document.createElement("strong");
+  title.textContent=p.name;
+  title.style.cursor="pointer";
+  title.onclick=()=>openPerson(p.id);
+
+  head.appendChild(title);
+  div.appendChild(head);
+
+  let slots=document.createElement("div");
+  slots.className="slots";
+
+  p.slots.forEach((value,i)=>{
+   let input=document.createElement("input");
+   input.placeholder="حساب "+(i+1);
+   input.value=value;
+   input.onchange=()=>{
+    p.slots[i]=input.value;
+    save();
+   };
+   slots.appendChild(input);
+  });
+
+  div.appendChild(slots);
+
+  let actions=document.createElement("div");
+  actions.className="small";
+
+  let open=document.createElement("button");
+  open.textContent="صفحه حساب";
+  open.onclick=()=>openPerson(p.id);
+
+  let remove=document.createElement("button");
+  remove.textContent="حذف شخص";
+  remove.onclick=()=>{
+   if(confirm("این شخص و حساب‌هایش حذف شود؟")){
+    people=people.filter(x=>x.id!==p.id);
+    save();
+    render();
+   }
+  };
+
+  actions.append(open,remove);
+  div.appendChild(actions);
+  box.appendChild(div);
+ });
+}
+
+function openPerson(id){
+ currentId=id;
+ let p=people.find(x=>x.id===id);
+
+ document.getElementById("home").classList.add("hidden");
+ document.getElementById("detail").classList.remove("hidden");
+
+ document.getElementById("personTitle").textContent="حساب: "+p.name;
+ renderEntries();
+}
+
+function goHome(){
+ document.getElementById("detail").classList.add("hidden");
+ document.getElementById("home").classList.remove("hidden");
+ currentId=null;
+}
+
+function addEntry(){
+ let p=people.find(x=>x.id===currentId);
+ let desc=document.getElementById("desc").value.trim();
+ let amount=document.getElementById("amount").value;
+
+ if(!desc || amount==="")return;
+
+ p.entries.push({
+  desc:desc,
+  amount:amount
+ });
+
+ document.getElementById("desc").value="";
+ document.getElementById("amount").value="";
+
+ save();
+ renderEntries();
+}
+
+function renderEntries(){
+ let p=people.find(x=>x.id===currentId);
+ let tbody=document.getElementById("entries");
+ tbody.innerHTML="";
+
+ p.entries.forEach((e,i)=>{
+  let tr=document.createElement("tr");
+
+  let values=[i+1,e.desc,e.amount];
+
+  values.forEach(v=>{
+   let td=document.createElement("td");
+   td.textContent=v;
+   tr.appendChild(td);
+  });
+
+  let td=document.createElement("td");
+
+  let edit=document.createElement("button");
+  edit.textContent="ویرایش";
+  edit.onclick=()=>{
+   let d=prompt("شرح جدید",e.desc);
+   if(d===null)return;
+   let a=prompt("مبلغ جدید",e.amount);
+   if(a===null)return;
+   e.desc=d;
+   e.amount=a;
+   save();
+   renderEntries();
+  };
+
+  let del=document.createElement("button");
+  del.textContent="حذف";
+  del.onclick=()=>{
+   p.entries.splice(i,1);
+   save();
+   renderEntries();
+  };
+
+  td.append(edit,del);
+  tr.appendChild(td);
+  tbody.appendChild(tr);
+ });
+}
+
+render();
+</script>
+</body>
+</html>
